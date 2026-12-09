@@ -15,6 +15,8 @@ import com.gadgeski.nightdeck.ui.NightDeckScreen
 import com.gadgeski.nightdeck.ui.NightDeckViewModel
 import com.gadgeski.nightdeck.ui.theme.ConsoleBackground
 import com.gadgeski.nightdeck.ui.theme.NightDeckTheme
+import androidx.compose.ui.graphics.Color
+import com.gadgeski.nightdeck.ui.theme.DefaultNightDeckColors
 
 class MainActivity : ComponentActivity() {
 
@@ -36,7 +38,9 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            NightDeckTheme {
+            NightDeckTheme(
+                colors = DefaultNightDeckColors.copy(accent = Color(0xFFFF9F24))
+            ) {
                 val listState = rememberLazyListState()
 
                 LaunchedEffect(homeResetSignal.intValue) {
