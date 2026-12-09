@@ -236,6 +236,7 @@ private fun ConsoleStatusHeader(status: SystemStatus) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom
     ) {
+
         Column {
             BasicText(
                 text = status.timeText,
@@ -277,9 +278,15 @@ private fun ConsoleSearchBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .background(
+                color = colors.text.copy(alpha = 0.08f),
+                shape = RoundedCornerShape(10.dp)
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+
         BasicText(
             text = ">",
             style = typography.searchPrompt.copy(color = colors.accent)
