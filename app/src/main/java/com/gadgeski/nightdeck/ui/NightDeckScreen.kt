@@ -63,6 +63,8 @@ import com.gadgeski.nightdeck.ui.theme.NightDeckTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 
 private val RowHeightDp = 42.dp
 private val IconSizeDp = 18.dp
@@ -126,44 +128,53 @@ fun NightDeckScreen(
             // 上部ステータスバー（時刻・日付・バッテリー残量）
             ConsoleStatusHeader(status = state.systemStatus)
 
-            HairlineDivider()
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(NightDeckTheme.colors.background.copy(alpha = 0.82f))
+            ) {
 
-            // インクリメンタル検索バー
-            ConsoleSearchBar(
-                query = state.searchQuery,
-                onQueryChange = viewModel::onSearchQueryChange,
-                onClear = {
-                    viewModel.clearSearch()
-                    focusManager.clearFocus()
-                },
-                onSubmit = {
-                    // Enter/Done押下で現在選択中または先頭のアプリを起動
-                    val target = state.filteredApps.firstOrNull { "app:${it.key}" == state.selectedRowId }
-                        ?: state.pinnedApps.firstOrNull { "pin:${it.key}" == state.selectedRowId }
-                        ?: state.filteredApps.firstOrNull()
-                    if (target != null) {
-                        val rowId = state.selectedRowId ?: "app:${target.key}"
-                        onAppTap(rowId, target)
+                // インクリメンタル検索バー
+                ConsoleSearchBar(
+                    query = state.searchQuery,
+                    onQueryChange = viewModel::onSearchQueryChange,
+                    onClear = {
+                        viewModel.clearSearch()
+                        focusManager.clearFocus()
+                    },
+                    onSubmit = {
+                        // Enter/Done押下で現在選択中または先頭のアプリを起動
+                        val target =
+                            state.filteredApps.firstOrNull { "app:${it.key}" == state.selectedRowId }
+                                ?: state.pinnedApps.firstOrNull { "pin:${it.key}" == state.selectedRowId }
+                                ?: state.filteredApps.firstOrNull()
+                        if (target != null) {
+                            val rowId = state.selectedRowId ?: "app:${target.key}"
+                            onAppTap(rowId, target)
+                        }
                     }
-                }
-            )
+                )
 
-            HairlineDivider()
+                HairlineDivider()
 
-            // アプリ一覧（左側にスプリング＆スクロール慣性付き「▸」カーソルを重ねて描画）
-            AppConsoleList(
-                state = state,
-                listState = listState,
-                iconCache = viewModel.iconCache,
-                flashingRowId = flashingRowId,
-                onTap = onAppTap,
-                onLongPress = { rowId, app ->
-                    viewModel.selectRow(rowId)
-                    focusManager.clearFocus()
-                    viewModel.openMenu(app)
-                },
-                modifier = Modifier.weight(1f)
-            )
+                // アプリ一覧（左側にスプリング＆スクロール慣性付き「▸」カーソルを重ねて描画）
+                AppConsoleList(
+                    state = state,
+                    listState = listState,
+                    iconCache = viewModel.iconCache,
+                    flashingRowId = flashingRowId,
+                    onTap = onAppTap,
+                    onLongPress = { rowId, app ->
+                        viewModel.selectRow(rowId)
+                        focusManager.clearFocus()
+                        viewModel.openMenu(app)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
 
         // 長押し時のコンソールアクションメニュー
