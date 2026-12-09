@@ -65,6 +65,12 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 
 private val RowHeightDp = 42.dp
 private val IconSizeDp = 18.dp
@@ -127,6 +133,7 @@ fun NightDeckScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             // 上部ステータスバー（時刻・日付・バッテリー残量）
             ConsoleStatusHeader(status = state.systemStatus)
+            val frameColor = NightDeckTheme.colors.accent
 
             Column(
                 modifier = Modifier
@@ -135,6 +142,30 @@ fun NightDeckScreen(
                     .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(NightDeckTheme.colors.background.copy(alpha = 0.82f))
+                    .drawWithContent {
+                        drawContent()
+
+                        val strokeWidth = 2.dp.toPx()
+                        val inset = strokeWidth / 2f
+                        val frameSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+                        if (frameSize.width <= 0f || frameSize.height <= 0f) return@drawWithContent
+
+                        val radius = 16.dp.toPx() - inset
+                        val edgeHeight = 24.dp.toPx().coerceAtMost(size.height / 2f)
+
+                        fun drawFrame() {
+                            drawRoundRect(
+                                color = frameColor,
+                                topLeft = Offset(inset, inset),
+                                size = frameSize,
+                                cornerRadius = CornerRadius(radius, radius),
+                                style = Stroke(width = strokeWidth)
+                            )
+                        }
+
+                        clipRect(bottom = edgeHeight) { drawFrame() }
+                        clipRect(top = size.height - edgeHeight) { drawFrame() }
+                    }
             ) {
 
                 // インクリメンタル検索バー
