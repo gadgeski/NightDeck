@@ -260,11 +260,43 @@ private fun ConsoleStatusHeader(status: SystemStatus) {
             )
             Spacer(modifier = Modifier.height(6.dp))
             val batPrefix = if (status.isCharging) "CHG" else "BAT"
-            val batColor = if (status.isCharging) colors.accent else colors.text
-            BasicText(
-                text = "$batPrefix ${status.batteryPercent.toString().padStart(3, ' ')}%",
-                style = typography.statusMeta.copy(color = batColor)
-            )
+            val batteryPercent = status.batteryPercent
+            val gaugeShape = RoundedCornerShape(3.dp)
+
+            Column(
+                modifier = Modifier
+                    .width(104.dp)
+                    .background(colors.background.copy(alpha = 0.82f), gaugeShape)
+                    .border(1.dp, colors.accent, gaugeShape)
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
+            ) {
+                BasicText(
+                    text = if (batteryPercent in 0..100) {
+                        "$batPrefix $batteryPercent%"
+                    } else {
+                        "$batPrefix --%"
+                    },
+                    style = typography.statusMeta.copy(color = colors.text)
+                )
+
+                Spacer(modifier = Modifier.height(3.dp))
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(colors.hairline)
+                ) {
+                    if (batteryPercent in 1..100) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(batteryPercent / 100f)
+                                .height(3.dp)
+                                .background(colors.accent)
+                        )
+                    }
+                }
+            }
         }
     }
 }
