@@ -238,7 +238,13 @@ private fun ConsoleStatusHeader(status: SystemStatus) {
         verticalAlignment = Alignment.Bottom
     ) {
 
-        Column {
+        val clockShape = RoundedCornerShape(10.dp)
+        Column(
+            modifier = Modifier
+                .background(colors.background.copy(alpha = 0.72f), clockShape)
+                .border(1.dp, colors.text.copy(alpha = 0.24f), clockShape)
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+        ) {
             BasicText(
                 text = status.timeText,
                 style = typography.clock.copy(
