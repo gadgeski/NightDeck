@@ -77,6 +77,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.key
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.focus.onFocusChanged
 
 private val RowHeightDp = 42.dp
 private val IconSizeDp = 18.dp
@@ -424,6 +425,7 @@ private fun ConsoleSearchBar(
 ) {
     val colors = NightDeckTheme.colors
     val typography = NightDeckTheme.typography
+    var isSearchFocused by remember { mutableStateOf(false) }
 
     Row(
         modifier = Modifier
@@ -433,6 +435,13 @@ private fun ConsoleSearchBar(
                 color = colors.text.copy(alpha = 0.08f),
                 shape = RoundedCornerShape(10.dp)
             )
+
+            .border(
+                width = 1.dp,
+                color = if (isSearchFocused) colors.accent else Color.Transparent,
+                shape = RoundedCornerShape(10.dp)
+            )
+
             .padding(end = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -445,7 +454,9 @@ private fun ConsoleSearchBar(
             cursorBrush = SolidColor(colors.accent),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { onSubmit() }),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .onFocusChanged { isSearchFocused = it.isFocused },
             decorationBox = { innerTextField ->
                 Row(
                     modifier = Modifier
