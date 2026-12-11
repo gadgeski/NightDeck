@@ -78,6 +78,8 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.sizeIn
 
 private val RowHeightDp = 42.dp
 private val IconSizeDp = 18.dp
@@ -442,6 +444,7 @@ private fun ConsoleSearchBar(
                 shape = RoundedCornerShape(10.dp)
             )
 
+            .heightIn(min = 48.dp)
             .padding(end = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -486,17 +489,22 @@ private fun ConsoleSearchBar(
         )
         if (query.isNotEmpty()) {
             Spacer(modifier = Modifier.width(8.dp))
-            BasicText(
-                text = "[CLR]",
-                style = typography.badge.copy(color = colors.accent),
+            Box(
                 modifier = Modifier
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
+                        onClickLabel = "検索をクリア",
                         onClick = onClear
-                    )
-                    .padding(horizontal = 4.dp, vertical = 2.dp)
-            )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                BasicText(
+                    text = "[CLR]",
+                    style = typography.badge.copy(color = colors.accent)
+                )
+            }
         }
     }
 }
