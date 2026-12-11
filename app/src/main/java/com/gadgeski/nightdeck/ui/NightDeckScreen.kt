@@ -433,35 +433,46 @@ private fun ConsoleSearchBar(
                 color = colors.text.copy(alpha = 0.08f),
                 shape = RoundedCornerShape(10.dp)
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(end = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
 
-        BasicText(
-            text = ">",
-            style = typography.searchPrompt.copy(color = colors.accent)
-        )
-        Spacer(modifier = Modifier.width(10.dp))
+        BasicTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            singleLine = true,
+            textStyle = typography.searchInput.copy(color = colors.text),
+            cursorBrush = SolidColor(colors.accent),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { onSubmit() }),
+            modifier = Modifier.weight(1f),
+            decorationBox = { innerTextField ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, top = 10.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BasicText(
+                        text = ">",
+                        style = typography.searchPrompt.copy(color = colors.accent)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
 
-        Box(modifier = Modifier.weight(1f)) {
-            if (query.isEmpty()) {
-                BasicText(
-                    text = "FILTER APPS...",
-                    style = typography.searchPlaceholder.copy(color = colors.textMuted)
-                )
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (query.isEmpty()) {
+                            BasicText(
+                                text = "FILTER APPS...",
+                                style = typography.searchPlaceholder.copy(
+                                    color = colors.textMuted
+                                )
+                            )
+                        }
+                        innerTextField()
+                    }
+                }
             }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = typography.searchInput.copy(color = colors.text),
-                cursorBrush = SolidColor(colors.accent),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { onSubmit() }),
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-
+        )
         if (query.isNotEmpty()) {
             Spacer(modifier = Modifier.width(8.dp))
             BasicText(
