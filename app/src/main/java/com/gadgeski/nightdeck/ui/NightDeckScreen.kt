@@ -72,6 +72,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.key
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 private val RowHeightDp = 42.dp
 private val IconSizeDp = 18.dp
@@ -140,7 +145,7 @@ fun NightDeckScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)
+                    .padding(start = 12.dp, end = 12.dp, top = 4.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(NightDeckTheme.colors.background.copy(alpha = 0.82f))
                     .drawWithContent {
@@ -178,13 +183,17 @@ fun NightDeckScreen(
                         focusManager.clearFocus()
                     },
                     onSubmit = {
-                        // Enter/Done押下で現在選択中または先頭のアプリを起動
-                        val target =
-                            state.filteredApps.firstOrNull { "app:${it.key}" == state.selectedRowId }
-                                ?: state.pinnedApps.firstOrNull { "pin:${it.key}" == state.selectedRowId }
-                                ?: state.filteredApps.firstOrNull()
+                        val selectedId = state.selectedRowId
+                        val selectedApp = state.filteredApps.firstOrNull { "app:${it.key}" == selectedId }
+                        val selectedPin = if (state.searchQuery.isBlank()) {
+                            state.pinnedApps.firstOrNull { "pin:${it.key}" == selectedId }
+                        } else {
+                            null
+                        }
+
+                        val target = selectedApp ?: selectedPin ?: state.filteredApps.firstOrNull()
                         if (target != null) {
-                            val rowId = state.selectedRowId ?: "app:${target.key}"
+                            val rowId = if (selectedPin != null) "pin:${target.key}" else "app:${target.key}"
                             onAppTap(rowId, target)
                         }
                     }
@@ -206,6 +215,105 @@ fun NightDeckScreen(
                     },
                     modifier = Modifier.weight(1f)
                 )
+            }
+            Spacer(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .width(72.dp)
+                    .height(8.dp)
+                    .background(
+                        color = frameColor,
+                        shape = RoundedCornerShape(
+                            bottomStart = 4.dp,
+                            bottomEnd = 4.dp
+                        )
+                    )
+            )
+            if (state.searchQuery.isBlank() && state.pinnedApps.isNotEmpty()) {
+                val colors = NightDeckTheme.colors
+                val context = LocalContext.current
+                val iconSizePx = with(LocalDensity.current) { IconSizeDp.roundToPx() }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .background(
+                            color = colors.background.copy(alpha = 0.82f),
+                            shape = RoundedCornerShape(12.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        state.pinnedApps.forEach { app ->
+                            key(app.key) {
+                                val rowId = "pin:${app.key}"
+                                val isSelected = state.selectedRowId == rowId
+                                val isFlashing = flashingRowId == rowId
+                                val shape = RoundedCornerShape(10.dp)
+
+                                val bitmap by produceState(
+                                    initialValue = viewModel.iconCache.getCached(app.key),
+                                    key1 = app.key
+                                ) {
+                                    if (value == null) {
+                                        value = viewModel.iconCache.loadIcon(context, app, iconSizePx)
+                                    }
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(shape)
+                                        .background(
+                                            if (isFlashing) colors.text else Color.Transparent
+                                        )
+                                        .combinedClickable(
+                                            onClick = { onAppTap(rowId, app) },
+                                            onLongClick = {
+                                                viewModel.selectRow(rowId)
+                                                focusManager.clearFocus()
+                                                viewModel.openMenu(app)
+                                            }
+                                        )
+                                        .semantics { contentDescription = app.label },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .background(colors.text.copy(alpha = 0.08f), shape)
+                                            .then(
+                                                if (isSelected) Modifier.border(1.dp, colors.accent, shape)
+                                                else Modifier
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        val icon = bitmap
+                                        if (icon != null) {
+                                            Image(
+                                                bitmap = icon,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(IconSizeDp)
+                                            )
+                                        } else {
+                                            BasicText(
+                                                text = app.label.take(1),
+                                                style = NightDeckTheme.typography.badge.copy(
+                                                    color = if (isFlashing) colors.background else colors.text
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -440,7 +548,7 @@ private fun AppConsoleList(
                     style = typography.emptyState.copy(color = colors.textMuted)
                 )
             }
-        } else if (state.filteredApps.isEmpty() && (!isSearching || state.pinnedApps.isEmpty())) {
+        } else if (state.filteredApps.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
@@ -456,32 +564,6 @@ private fun AppConsoleList(
                 contentPadding = PaddingValues(top = 6.dp, bottom = 32.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                // ピン留めお気に入りセクション（検索未入力時のみ表示、最大6件）
-                if (!isSearching && state.pinnedApps.isNotEmpty()) {
-                    item(key = "header_pinned", contentType = "header") {
-                        SectionHeader(
-                            title = "PINNED",
-                            meta = "${state.pinnedApps.size}/${FavoritesStore.MAX_FAVORITES}"
-                        )
-                    }
-                    itemsIndexed(
-                        items = state.pinnedApps,
-                        key = { _, app -> "pin:${app.key}" },
-                        contentType = { _, _ -> "app_row" }
-                    ) { index, app ->
-                        val rowId = "pin:${app.key}"
-                        AppListRow(
-                            app = app,
-                            iconCache = iconCache,
-                            iconSizePx = iconSizePx,
-                            isSelected = state.selectedRowId == rowId,
-                            isFlashing = flashingRowId == rowId,
-                            trailingBadge = "0${index + 1}",
-                            onTap = { onTap(rowId, app) },
-                            onLongPress = { onLongPress(rowId, app) }
-                        )
-                    }
-                }
 
                 // 全アプリ（または検索結果）セクション
                 item(key = "header_apps", contentType = "header") {
