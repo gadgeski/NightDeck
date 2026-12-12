@@ -4,11 +4,15 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,15 +23,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -36,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -45,12 +54,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,23 +84,6 @@ import com.gadgeski.nightdeck.ui.theme.NightDeckTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.runtime.key
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.sizeIn
 
 private val RowHeightDp = 42.dp
 private val IconSizeDp = 18.dp
@@ -96,6 +100,8 @@ fun NightDeckScreen(
 
     // タップ時の80ms反転表示対象行ID
     var flashingRowId by remember { mutableStateOf<String?>(null) }
+    // アプリドロワーの開閉状態
+    var isDrawerOpen by remember { mutableStateOf(false) }
 
     // 戻るキーでランチャーが閉じないように制御
     BackHandler(enabled = true) {
@@ -103,6 +109,10 @@ fun NightDeckScreen(
             state.menuTargetApp != null -> viewModel.closeMenu()
             state.searchQuery.isNotEmpty() -> {
                 viewModel.clearSearch()
+                focusManager.clearFocus()
+            }
+            isDrawerOpen -> {
+                isDrawerOpen = false
                 focusManager.clearFocus()
             }
             else -> {
@@ -144,94 +154,140 @@ fun NightDeckScreen(
             ConsoleStatusHeader(status = state.systemStatus)
             val frameColor = NightDeckTheme.colors.accent
 
-            Column(
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, top = 4.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(NightDeckTheme.colors.background.copy(alpha = 0.82f))
-                    .drawWithContent {
-                        drawContent()
-
-                        val strokeWidth = 2.dp.toPx()
-                        val inset = strokeWidth / 2f
-                        val frameSize = Size(size.width - strokeWidth, size.height - strokeWidth)
-                        if (frameSize.width <= 0f || frameSize.height <= 0f) return@drawWithContent
-
-                        val radius = 16.dp.toPx() - inset
-                        val edgeHeight = 24.dp.toPx().coerceAtMost(size.height / 2f)
-
-                        fun drawFrame() {
-                            drawRoundRect(
-                                color = frameColor,
-                                topLeft = Offset(inset, inset),
-                                size = frameSize,
-                                cornerRadius = CornerRadius(radius, radius),
-                                style = Stroke(width = strokeWidth)
-                            )
-                        }
-
-                        clipRect(bottom = edgeHeight) { drawFrame() }
-                        clipRect(top = size.height - edgeHeight) { drawFrame() }
-                    }
+                    .clipToBounds()
             ) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = isDrawerOpen,
+                    modifier = Modifier.fillMaxSize(),
+                    enter = slideInVertically(
+                        initialOffsetY = { it },
+                        animationSpec = tween(durationMillis = 320)
+                    ),
+                    exit = slideOutVertically(
+                        targetOffsetY = { it },
+                        animationSpec = tween(durationMillis = 260)
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(start = 12.dp, end = 12.dp, top = 4.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(NightDeckTheme.colors.background.copy(alpha = 0.82f))
+                            .drawWithContent {
+                                drawContent()
 
-                // インクリメンタル検索バー
-                ConsoleSearchBar(
-                    query = state.searchQuery,
-                    onQueryChange = viewModel::onSearchQueryChange,
-                    onClear = {
-                        viewModel.clearSearch()
-                        focusManager.clearFocus()
-                    },
-                    onSubmit = {
-                        val selectedId = state.selectedRowId
-                        val selectedApp = state.filteredApps.firstOrNull { "app:${it.key}" == selectedId }
-                        val selectedPin = if (state.searchQuery.isBlank()) {
-                            state.pinnedApps.firstOrNull { "pin:${it.key}" == selectedId }
-                        } else {
-                            null
-                        }
+                                val strokeWidth = 2.dp.toPx()
+                                val inset = strokeWidth / 2f
+                                val frameSize =
+                                    Size(size.width - strokeWidth, size.height - strokeWidth)
+                                if (frameSize.width <= 0f || frameSize.height <= 0f) return@drawWithContent
 
-                        val target = selectedApp ?: selectedPin ?: state.filteredApps.firstOrNull()
-                        if (target != null) {
-                            val rowId = if (selectedPin != null) "pin:${target.key}" else "app:${target.key}"
-                            onAppTap(rowId, target)
-                        }
+                                val radius = 16.dp.toPx() - inset
+                                val edgeHeight = 24.dp.toPx().coerceAtMost(size.height / 2f)
+
+                                fun drawFrame() {
+                                    drawRoundRect(
+                                        color = frameColor,
+                                        topLeft = Offset(inset, inset),
+                                        size = frameSize,
+                                        cornerRadius = CornerRadius(radius, radius),
+                                        style = Stroke(width = strokeWidth)
+                                    )
+                                }
+
+                                clipRect(bottom = edgeHeight) { drawFrame() }
+                                clipRect(top = size.height - edgeHeight) { drawFrame() }
+                            }
+                    ) {
+
+                        // インクリメンタル検索バー
+                        ConsoleSearchBar(
+                            query = state.searchQuery,
+                            onQueryChange = viewModel::onSearchQueryChange,
+                            onClear = {
+                                viewModel.clearSearch()
+                                focusManager.clearFocus()
+                            },
+                            onSubmit = {
+                                val selectedId = state.selectedRowId
+                                val selectedApp =
+                                    state.filteredApps.firstOrNull { "app:${it.key}" == selectedId }
+                                val selectedPin = if (state.searchQuery.isBlank()) {
+                                    state.pinnedApps.firstOrNull { "pin:${it.key}" == selectedId }
+                                } else {
+                                    null
+                                }
+
+                                val target =
+                                    selectedApp ?: selectedPin ?: state.filteredApps.firstOrNull()
+                                if (target != null) {
+                                    val rowId =
+                                        if (selectedPin != null) "pin:${target.key}" else "app:${target.key}"
+                                    onAppTap(rowId, target)
+                                }
+                            }
+                        )
+
+                        HairlineDivider()
+
+                        // アプリ一覧（左側にスプリング＆スクロール慣性付き「▸」カーソルを重ねて描画）
+                        AppConsoleList(
+                            state = state,
+                            listState = listState,
+                            iconCache = viewModel.iconCache,
+                            flashingRowId = flashingRowId,
+                            onTap = onAppTap,
+                            onLongPress = { rowId, app ->
+                                viewModel.selectRow(rowId)
+                                focusManager.clearFocus()
+                                viewModel.openMenu(app)
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-                )
-
-                HairlineDivider()
-
-                // アプリ一覧（左側にスプリング＆スクロール慣性付き「▸」カーソルを重ねて描画）
-                AppConsoleList(
-                    state = state,
-                    listState = listState,
-                    iconCache = viewModel.iconCache,
-                    flashingRowId = flashingRowId,
-                    onTap = onAppTap,
-                    onLongPress = { rowId, app ->
-                        viewModel.selectRow(rowId)
-                        focusManager.clearFocus()
-                        viewModel.openMenu(app)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
+                }
             }
-            Spacer(
+
+            Box(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
-                    .width(72.dp)
-                    .height(8.dp)
-                    .background(
-                        color = frameColor,
-                        shape = RoundedCornerShape(
-                            bottomStart = 4.dp,
-                            bottomEnd = 4.dp
+                    .width(96.dp)
+                    .height(48.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClickLabel = if (isDrawerOpen) {
+                            "ドロワーを閉じる"
+                        } else {
+                            "ドロワーを開く"
+                        }
+                    ) {
+                        focusManager.clearFocus()
+                        if (isDrawerOpen) {
+                            viewModel.clearSearch()
+                        }
+                        isDrawerOpen = !isDrawerOpen
+                    },
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Spacer(
+                    modifier = Modifier
+                        .width(72.dp)
+                        .height(8.dp)
+                        .background(
+                            color = frameColor,
+                            shape = RoundedCornerShape(
+                                bottomStart = 4.dp,
+                                bottomEnd = 4.dp
+                            )
                         )
-                    )
-            )
+                )
+            }
             if (state.searchQuery.isBlank() && state.pinnedApps.isNotEmpty()) {
                 val colors = NightDeckTheme.colors
                 val context = LocalContext.current
