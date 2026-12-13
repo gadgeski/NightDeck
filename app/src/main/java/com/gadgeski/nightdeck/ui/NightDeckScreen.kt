@@ -84,6 +84,9 @@ import com.gadgeski.nightdeck.ui.theme.NightDeckTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 
 private val RowHeightDp = 42.dp
 private val IconSizeDp = 18.dp
@@ -102,6 +105,47 @@ fun NightDeckScreen(
     var flashingRowId by remember { mutableStateOf<String?>(null) }
     // アプリドロワーの開閉状態
     var isDrawerOpen by remember { mutableStateOf(false) }
+    // ドロワーのスワイプ判定
+    val density = LocalDensity.current
+    val swipeThreshold = with(density) { 48.dp.toPx() }
+    val velocityThreshold = with(density) { 600.dp.toPx() }
+
+    var dragDistance by remember { mutableFloatStateOf(0f) }
+
+    val drawerDragState = rememberDraggableState { delta ->
+        dragDistance += delta
+    }
+
+    val drawerGestureModifier = Modifier.draggable(
+        state = drawerDragState,
+        orientation = Orientation.Vertical,
+        onDragStarted = {
+            dragDistance = 0f
+        },
+        onDragStopped = { velocity ->
+            val shouldOpen =
+                velocity < -velocityThreshold ||
+                        (velocity <= velocityThreshold && dragDistance < -swipeThreshold)
+
+            val shouldClose =
+                velocity > velocityThreshold ||
+                        (velocity >= -velocityThreshold && dragDistance > swipeThreshold)
+
+            when {
+                !isDrawerOpen && shouldOpen -> {
+                    isDrawerOpen = true
+                }
+
+                isDrawerOpen && shouldClose -> {
+                    focusManager.clearFocus()
+                    viewModel.clearSearch()
+                    isDrawerOpen = false
+                }
+            }
+
+            dragDistance = 0f
+        }
+    )
 
     // 戻るキーでランチャーが閉じないように制御
     BackHandler(enabled = true) {
@@ -159,6 +203,10 @@ fun NightDeckScreen(
                     .weight(1f)
                     .fillMaxWidth()
                     .clipToBounds()
+                    .then(
+                        if (!isDrawerOpen) drawerGestureModifier
+                        else Modifier
+                    )
             ) {
                 androidx.compose.animation.AnimatedVisibility(
                     visible = isDrawerOpen,
@@ -257,6 +305,7 @@ fun NightDeckScreen(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .width(96.dp)
+                    .then(drawerGestureModifier)
                     .height(48.dp)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
