@@ -87,6 +87,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.ui.unit.sp
 
 private val RowHeightDp = 42.dp
 private val IconSizeDp = 18.dp
@@ -208,6 +209,38 @@ fun NightDeckScreen(
                         else Modifier
                     )
             ) {
+
+                // ドロワー収納時のスワイプ案内
+                if (!isDrawerOpen) {
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        BasicText(
+                            text = "↑",
+                            style = NightDeckTheme.typography.badge.copy(
+                                color = NightDeckTheme.colors.accent,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        BasicText(
+                            text = "SWIPE UP",
+                            style = NightDeckTheme.typography.badge.copy(
+                                color = NightDeckTheme.colors.text.copy(alpha = 0.60f),
+                                fontSize = 11.sp,
+                                letterSpacing = 2.sp
+                            )
+                        )
+                    }
+                }
+                
                 androidx.compose.animation.AnimatedVisibility(
                     visible = isDrawerOpen,
                     modifier = Modifier.fillMaxSize(),
@@ -305,8 +338,8 @@ fun NightDeckScreen(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .width(96.dp)
-                    .then(drawerGestureModifier)
                     .height(48.dp)
+                    .then(drawerGestureModifier)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
