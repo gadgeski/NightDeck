@@ -88,6 +88,8 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 
 private val RowHeightDp = 42.dp
 private val IconSizeDp = 18.dp
@@ -212,6 +214,29 @@ fun NightDeckScreen(
 
                 // ドロワー収納時のスワイプ案内
                 if (!isDrawerOpen) {
+
+                    val arrowOffset = remember { Animatable(0f) }
+
+                    LaunchedEffect(Unit) {
+                        repeat(2) {
+                            arrowOffset.animateTo(
+                                targetValue = -4f,
+                                animationSpec = tween(
+                                    durationMillis = 900,
+                                    easing = FastOutSlowInEasing
+                                )
+                            )
+
+                            arrowOffset.animateTo(
+                                targetValue = 0f,
+                                animationSpec = tween(
+                                    durationMillis = 900,
+                                    easing = FastOutSlowInEasing
+                                )
+                            )
+                        }
+                    }
+
                     Row(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -221,6 +246,9 @@ fun NightDeckScreen(
                     ) {
                         BasicText(
                             text = "↑",
+                            modifier = Modifier.graphicsLayer {
+                                translationY = arrowOffset.value.dp.toPx()
+                            },
                             style = NightDeckTheme.typography.badge.copy(
                                 color = NightDeckTheme.colors.accent,
                                 fontSize = 16.sp,
@@ -240,7 +268,7 @@ fun NightDeckScreen(
                         )
                     }
                 }
-                
+
                 androidx.compose.animation.AnimatedVisibility(
                     visible = isDrawerOpen,
                     modifier = Modifier.fillMaxSize(),
