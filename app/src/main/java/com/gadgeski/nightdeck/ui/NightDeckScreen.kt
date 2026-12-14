@@ -12,7 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,14 +32,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -63,8 +60,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -180,6 +175,12 @@ fun NightDeckScreen(
                 viewModel.launchApp(app)
             }
         }
+    }
+
+    val onAppLongPress: (String, AppEntry) -> Unit = { rowId, app ->
+        viewModel.selectRow(rowId)
+        focusManager.clearFocus()
+        viewModel.openMenu(app)
     }
 
     Box(
@@ -343,11 +344,7 @@ fun NightDeckScreen(
                             iconCache = viewModel.iconCache,
                             flashingRowId = flashingRowId,
                             onTap = onAppTap,
-                            onLongPress = { rowId, app ->
-                                viewModel.selectRow(rowId)
-                                focusManager.clearFocus()
-                                viewModel.openMenu(app)
-                            },
+                            onLongPress = onAppLongPress,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -391,90 +388,15 @@ fun NightDeckScreen(
                 )
             }
             if (state.searchQuery.isBlank() && state.pinnedApps.isNotEmpty()) {
-                val colors = NightDeckTheme.colors
-                val context = LocalContext.current
-                val iconSizePx = with(LocalDensity.current) { IconSizeDp.roundToPx() }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                        .background(
-                            color = colors.background.copy(alpha = 0.82f),
-                            shape = RoundedCornerShape(12.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        state.pinnedApps.forEach { app ->
-                            key(app.key) {
-                                val rowId = "pin:${app.key}"
-                                val isSelected = state.selectedRowId == rowId
-                                val isFlashing = flashingRowId == rowId
-                                val shape = RoundedCornerShape(10.dp)
-
-                                val bitmap by produceState(
-                                    initialValue = viewModel.iconCache.getCached(app.key),
-                                    key1 = app.key
-                                ) {
-                                    if (value == null) {
-                                        value = viewModel.iconCache.loadIcon(context, app, iconSizePx)
-                                    }
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(shape)
-                                        .background(
-                                            if (isFlashing) colors.text else Color.Transparent
-                                        )
-                                        .combinedClickable(
-                                            onClick = { onAppTap(rowId, app) },
-                                            onLongClick = {
-                                                viewModel.selectRow(rowId)
-                                                focusManager.clearFocus()
-                                                viewModel.openMenu(app)
-                                            }
-                                        )
-                                        .semantics { contentDescription = app.label },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .background(colors.text.copy(alpha = 0.08f), shape)
-                                            .then(
-                                                if (isSelected) Modifier.border(1.dp, colors.accent, shape)
-                                                else Modifier
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        val icon = bitmap
-                                        if (icon != null) {
-                                            Image(
-                                                bitmap = icon,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(IconSizeDp)
-                                            )
-                                        } else {
-                                            BasicText(
-                                                text = app.label.take(1),
-                                                style = NightDeckTheme.typography.badge.copy(
-                                                    color = if (isFlashing) colors.background else colors.text
-                                                )
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                ConsoleDock(
+                    pinnedApps = state.pinnedApps,
+                    iconCache = viewModel.iconCache,
+                    iconSize = IconSizeDp,
+                    selectedRowId = state.selectedRowId,
+                    flashingRowId = flashingRowId,
+                    onTap = onAppTap,
+                    onLongPress = onAppLongPress
+                )
             }
         }
 
