@@ -8,16 +8,16 @@ NightDeck は Android アプリモジュール `:app` を中心に構成され�
 
 本体の Kotlin ソースは `app/src/main/java/com/gadgeski/nightdeck/` にあります。以下のパスはこのディレクトリを基準にしています。
 
-| 変更したい内容                           | 最初に読む場所                                                                                               | 一緒に確認する箇所                                                             |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| 起動、システムバー、ホーム再押下         | [MainActivity.kt](app/src/main/java/com/gadgeski/nightdeck/MainActivity.kt)                                  | `onCreate`、`onNewIntent`、`resetConsole()`、画面に渡す `listState`            |
-| ドロワーの開閉、戻る操作、ドックの位置   | [ui/NightDeckScreen.kt](app/src/main/java/com/gadgeski/nightdeck/ui/NightDeckScreen.kt) の `NightDeckScreen` | `BackHandler`、ジェスチャーを受ける領域、検索欄のフォーカス                    |
-| 時計、日付、充電表示                     | [ui/ConsoleStatusHeader.kt](app/src/main/java/com/gadgeski/nightdeck/ui/ConsoleStatusHeader.kt) | `SystemStatus`、`NightDeckTheme.typography`                                    |
-| 検索、クリア、Go キー                    | `ConsoleSearchBar` と呼び出し側の `onSubmit`                                                                 | `searchQuery`、`filteredApps`、`selectedRowId`                                 |
-| 一覧、カーソル、起動時の反転             | `AppConsoleList`、`SectionHeader`、`AppListRow`                                                              | `LazyListState`、行のキー、`onAppTap`                                          |
-| ピン留め、解除、長押しメニュー           | `NightDeckScreen`、`AppActionOverlay`、`ActionMenuItem`                                                      | `pinnedApps`、`pinnedKeySet`、`toggleFavorite`、`FavoritesStore.MAX_FAVORITES` |
-| 画面状態の更新、アプリ起動、メニュー操作 | [ui/NightDeckViewModel.kt](app/src/main/java/com/gadgeski/nightdeck/ui/NightDeckViewModel.kt)                | 画面が購読する `uiState` と各イベントの呼び出し元                              |
-| アプリ情報、アイコン、ピン留めの保存     | [data/AppData.kt](app/src/main/java/com/gadgeski/nightdeck/data/AppData.kt)                                  | `AppEntry`、`AppIconCache`、`FavoritesStore`、`SystemStatus` をシンボル検索    |
+| 変更したい内容                           | 最初に読む場所                                                                                                      | 一緒に確認する箇所                                                             |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| 起動、システムバー、ホーム再押下         | [MainActivity.kt](app/src/main/java/com/gadgeski/nightdeck/MainActivity.kt)                                         | `onCreate`、`onNewIntent`、`resetConsole()`、画面に渡す `listState`            |
+| ドロワーの開閉、戻る操作、ドックの位置   | [ui/NightDeckScreen.kt](app/src/main/java/com/gadgeski/nightdeck/ui/NightDeckScreen.kt) の `NightDeckScreen`        | `BackHandler`、ジェスチャーを受ける領域、検索欄のフォーカス                    |
+| 時計、日付、充電表示                     | [ui/ConsoleStatusHeader.kt](app/src/main/java/com/gadgeski/nightdeck/ui/ConsoleStatusHeader.kt)                     | `SystemStatus`、`NightDeckTheme.typography`                                    |
+| 検索、クリア、Go キー                    | [ui/ConsoleSearchBar.kt](app/src/main/java/com/gadgeski/nightdeck/ui/ConsoleSearchBar.kt) と呼び出し側の `onSubmit` | `searchQuery`、`filteredApps`、`selectedRowId`                                 |
+| 一覧、カーソル、起動時の反転             | `AppConsoleList`、`SectionHeader`、`AppListRow`                                                                     | `LazyListState`、行のキー、`onAppTap`                                          |
+| ピン留め、解除、長押しメニュー           | `NightDeckScreen`、`AppActionOverlay`、`ActionMenuItem`                                                             | `pinnedApps`、`pinnedKeySet`、`toggleFavorite`、`FavoritesStore.MAX_FAVORITES` |
+| 画面状態の更新、アプリ起動、メニュー操作 | [ui/NightDeckViewModel.kt](app/src/main/java/com/gadgeski/nightdeck/ui/NightDeckViewModel.kt)                       | 画面が購読する `uiState` と各イベントの呼び出し元                              |
+| アプリ情報、アイコン、ピン留めの保存     | [data/AppData.kt](app/src/main/java/com/gadgeski/nightdeck/data/AppData.kt)                                         | `AppEntry`、`AppIconCache`、`FavoritesStore`、`SystemStatus` をシンボル検索    |
 
 表で関数名だけを挙げた Composable は `ui/NightDeckScreen.kt` 内にあります。データ層を調べる際は、クラス名とファイル名が一致しない場合もあるため、定義へのジャンプを使います。
 

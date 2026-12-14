@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,9 +36,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -57,12 +53,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -72,7 +66,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -497,97 +490,6 @@ fun NightDeckScreen(
                 onUninstall = { viewModel.requestUninstall(menuApp) },
                 onDismiss = viewModel::closeMenu
             )
-        }
-    }
-}
-
-@Composable
-private fun ConsoleSearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onClear: () -> Unit,
-    onSubmit: () -> Unit
-) {
-    val colors = NightDeckTheme.colors
-    val typography = NightDeckTheme.typography
-    var isSearchFocused by remember { mutableStateOf(false) }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 10.dp)
-            .background(
-                color = colors.text.copy(alpha = 0.08f),
-                shape = RoundedCornerShape(10.dp)
-            )
-
-            .border(
-                width = 1.dp,
-                color = if (isSearchFocused) colors.accent else Color.Transparent,
-                shape = RoundedCornerShape(10.dp)
-            )
-
-            .heightIn(min = 48.dp)
-            .padding(end = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-
-        BasicTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            singleLine = true,
-            textStyle = typography.searchInput.copy(color = colors.text),
-            cursorBrush = SolidColor(colors.accent),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-            keyboardActions = KeyboardActions(onGo = { onSubmit() }),
-            modifier = Modifier
-                .weight(1f)
-                .onFocusChanged { isSearchFocused = it.isFocused },
-            decorationBox = { innerTextField ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 12.dp, top = 10.dp, bottom = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    BasicText(
-                        text = ">",
-                        style = typography.searchPrompt.copy(color = colors.accent)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-
-                    Box(modifier = Modifier.weight(1f)) {
-                        if (query.isEmpty()) {
-                            BasicText(
-                                text = "FILTER APPS...",
-                                style = typography.searchPlaceholder.copy(
-                                    color = colors.textMuted
-                                )
-                            )
-                        }
-                        innerTextField()
-                    }
-                }
-            }
-        )
-        if (query.isNotEmpty()) {
-            Spacer(modifier = Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClickLabel = "検索をクリア",
-                        onClick = onClear
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                BasicText(
-                    text = "[CLR]",
-                    style = typography.badge.copy(color = colors.accent)
-                )
-            }
         }
     }
 }
