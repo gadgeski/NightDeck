@@ -1,46 +1,61 @@
-# NightDeck の開発ガイド
+# NightDeck のプロジェクト構成
 
-このファイルはリポジトリ全体に適用します。NightDeck は壁紙を広く見せ、よく使うアプリはドックから、その他のアプリは検索できるドロワーから起動する Android ランチャーです。
+NightDeck は Android アプリモジュール `:app` を中心に構成されています。画面の入口は `MainActivity.kt`、ホーム画面とドロワーの描画は `NightDeckScreen.kt` です。
 
-## 作業の進め方
+[使い方](README.md) · [開発ルール](AGENTS.md) · [開発計画](ROADMAP.md)
 
-1. [README.md](README.md) で利用者の操作を、[STRUCTURE.md](STRUCTURE.md) で変更箇所を確認する。実装と文書が異なる場合は実際の定義、呼び出し元、テストを調べて差異を報告する。
-2. `git status --short` で着手前の変更を把握し、作業中の編集を保護する。今回の依頼に関係する範囲で実装・検証する。[ROADMAP.md](ROADMAP.md) の各項目は個別に依頼できる候補として扱う。
-3. 既存のテーマ、データ型、キャッシュ、状態管理を再利用する。リファクタリングでは機能変更を分け、移動した定義の参照と可視性を確認する。
-4. 仕様やファイル配置を変えたら、対応する文書の該当箇所を更新する。コミット・プッシュは依頼範囲に従う。コミット名は英語で `feat:`、`fix:`、`refactor:`、`docs:` などを使う。
+## 機能から実装を探す
 
-## 実装上の注意
+本体の Kotlin ソースは `app/src/main/java/com/gadgeski/nightdeck/` にあります。以下のパスはこのディレクトリを基準にしています。
 
-- Kotlin と Jetpack Compose を使用する。共通の色と文字スタイルは `NightDeckTheme.colors` と `NightDeckTheme.typography` から取得する。色を変える際は `MainActivity` のテーマ上書きも調べる。
-- 壁紙に重なる面の透過度は背景色で調整し、文字とアイコンの視認性を保つ。アンバーは時計、操作位置、フォーカスの目印に使う。
-- 画面のデータと操作は `NightDeckViewModel` の既存の状態・イベントに合わせる。フォーカスやドラッグ中の表示位置など、画面固有の状態は必要な Composable の近くに置く。
-- アプリ一覧とドックで同じアプリを扱う。行 ID の `app:` と `pin:` を区別し、永続化に使うアプリのキー、登録順、既存データを維持する。登録上限は `FavoritesStore.MAX_FAVORITES` を参照する。
-- 一覧とドックの起動は共通のタップ処理を使う。80 ms の反転表示と長押しメニューを確認する。アイコンは既存の `AppIconCache` を利用し、再コンポーズのたびに読み込まない。
-- ドロワーの操作を変える際は、一覧の縦スクロール、ドックの横スクロール、検索中のキーボード、戻る操作、ホーム再押下を合わせて確認する。ドラッグ中の更新で画面全体の再描画が増えないか確認する。
-- 新しい依存関係や SDK 変更が必要なときは、先に `app/build.gradle.kts` と `gradle/libs.versions.toml` を確認する。`local.properties`、署名鍵、認証情報はコミット対象から除外する。
+| 変更したい内容                           | 最初に読む場所                                                                                               | 一緒に確認する箇所                                                             |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| 起動、システムバー、ホーム再押下         | [MainActivity.kt](app/src/main/java/com/gadgeski/nightdeck/MainActivity.kt)                                  | `onCreate`、`onNewIntent`、`resetConsole()`、画面に渡す `listState`            |
+| ドロワーの開閉、戻る操作、ドックの位置   | [ui/NightDeckScreen.kt](app/src/main/java/com/gadgeski/nightdeck/ui/NightDeckScreen.kt) の `NightDeckScreen` | `BackHandler`、ジェスチャーを受ける領域、検索欄のフォーカス                    |
+| 時計、日付、充電表示                     | `ConsoleStatusHeader`                                                                                        | `SystemStatus`、`NightDeckTheme.typography`                                    |
+| 検索、クリア、Go キー                    | `ConsoleSearchBar` と呼び出し側の `onSubmit`                                                                 | `searchQuery`、`filteredApps`、`selectedRowId`                                 |
+| 一覧、カーソル、起動時の反転             | `AppConsoleList`、`SectionHeader`、`AppListRow`                                                              | `LazyListState`、行のキー、`onAppTap`                                          |
+| ピン留め、解除、長押しメニュー           | `NightDeckScreen`、`AppActionOverlay`、`ActionMenuItem`                                                      | `pinnedApps`、`pinnedKeySet`、`toggleFavorite`、`FavoritesStore.MAX_FAVORITES` |
+| 画面状態の更新、アプリ起動、メニュー操作 | [ui/NightDeckViewModel.kt](app/src/main/java/com/gadgeski/nightdeck/ui/NightDeckViewModel.kt)                | 画面が購読する `uiState` と各イベントの呼び出し元                              |
+| アプリ情報、アイコン、ピン留めの保存     | [data/AppData.kt](app/src/main/java/com/gadgeski/nightdeck/data/AppData.kt)                                  | `AppEntry`、`AppIconCache`、`FavoritesStore`、`SystemStatus` をシンボル検索    |
 
-## 検証
+表で関数名だけを挙げた Composable は `ui/NightDeckScreen.kt` 内にあります。データ層を調べる際は、クラス名とファイル名が一致しない場合もあるため、定義へのジャンプを使います。
 
-リポジトリのルートで Gradle Wrapper を使う。コード変更では以下を標準候補とし、ビルド種別やモジュール名が異なる場合は `./gradlew :app:tasks --all` で確認する。Windows では `gradlew.bat` を使う。
+## テーマ
 
-```sh
-./gradlew :app:assembleDebug
-./gradlew :app:testDebugUnitTest
-./gradlew :app:lintDebug
-```
+| ファイル                                                                        | 役割                                                                           |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [ui/theme/Color.kt](app/src/main/java/com/gadgeski/nightdeck/ui/theme/Color.kt) | `NightDeckColors` と既定の配色。文字、区切り線、オーバーレイの濃さもここで定義 |
+| [ui/theme/Theme.kt](app/src/main/java/com/gadgeski/nightdeck/ui/theme/Theme.kt) | `NightDeckTheme` を通して配色と文字スタイルを各 Composable に提供              |
+| [ui/theme/Type.kt](app/src/main/java/com/gadgeski/nightdeck/ui/theme/Type.kt)   | 時計、検索欄、アプリ名などの文字スタイルを確認する入口                         |
 
-端末またはエミュレータで対象の計装テストを実行できる場合は `./gradlew :app:connectedDebugAndroidTest` を使う。テストが実際に検証した操作を確認する。文書だけの変更ではパス・リンクと記載内容を確認する。最後に `git diff --check` と差分を確認する。
+画面のアクセント色を調べるときは、`MainActivity.kt` から `NightDeckTheme(colors = …)` に渡す値も確認します。アンバーは呼び出し側で上書きできます。
 
-### 変更に応じた動作確認
+## Android の設定とリソース
 
-| 対象 | 確認する操作 |
-| --- | --- |
-| ドロワー | 壁紙を上にスワイプ、タブで開閉、一覧の途中で上下スクロール。検索語が空でメニューが閉じているときに戻る操作で収納 |
-| 検索 | `>` で入力開始、候補を絞り込み、Go で表示中の候補を起動。0件では起動せず、`[CLR]` で検索とフォーカスを解除 |
-| ドック | 0件・2件・上限時の配置、検索中の非表示、タップ起動、長押し解除、再起動後の登録内容 |
-| ヘッダー | 時刻と日付、充電状態、残量表示の整合。狭い画面や文字拡大時の重なり |
-| ランチャー | ホーム再押下で検索とメニューがリセットされ、一覧が先頭に戻る。ルートで戻る操作をしてもホームを維持 |
+以下は `app/src/main/` からの相対パスです。
 
-## 完了報告
+| パス                                                          | 内容                                                                                |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `AndroidManifest.xml`                                         | Activity、ホームアプリの Intent フィルタ、権限、テーマの指定                        |
+| `res/values/`                                                 | `colors.xml`、`strings.xml`、`themes.xml`。壁紙の透過設定は適用中のテーマからたどる |
+| `res/drawable/`、`res/mipmap-*/`、`ic_launcher-playstore.png` | ランチャーアイコンの前景・背景、形状・解像度別の素材、ストア向け画像                |
+| `res/xml/`                                                    | `backup_rules.xml`、`data_extraction_rules.xml`                                     |
+| `keepRules/rules.keep`                                        | 保持ルール。適用条件はビルド設定と合わせて確認                                      |
 
-日本語で、変更したファイルと理由、実行した検証と結果、未確認の点を簡潔にまとめる。実行できない検証は原因を記す。手触りの評価が必要な場合は、実機で再現できる短い操作手順と調整値を添える。
+## ビルドとテスト
+
+以下はリポジトリのルートからの相対パスです。
+
+| パス                                                                         | 内容                                                         |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `settings.gradle.kts`、`build.gradle.kts`                                    | モジュール構成、リポジトリ、プロジェクト共通のプラグイン設定 |
+| `app/build.gradle.kts`                                                       | Android SDK、ビルド種別、依存関係、テスト設定                |
+| `gradle/libs.versions.toml`                                                  | ライブラリとプラグインのバージョンカタログ                   |
+| `gradlew`、`gradlew.bat`、`gradle/wrapper/`                                  | Gradle Wrapper の起動スクリプト、JAR、設定                   |
+| `gradle.properties`、`gradle/gradle-daemon-jvm.properties`                   | Gradle とデーモン用 JVM の設定                               |
+| `local.properties`                                                           | 開発端末固有の設定。ローカルで管理                           |
+| `app/src/test/java/com/gadgeski/nightdeck/ExampleUnitTest.kt`                | ローカル単体テスト                                           |
+| `app/src/androidTest/java/com/gadgeski/nightdeck/ExampleInstrumentedTest.kt` | 端末またはエミュレータ上のテスト                             |
+
+テストの対象範囲は各ファイルのアサーションから確認します。実行手順は [AGENTS.md](AGENTS.md) を参照してください。

@@ -43,5 +43,5 @@ AI で生成した初期コードをもとに、ビルド時の問題を自分�
 - `AndroidManifest.xml` に欠けていたルート要素 `<manifest>` を追加。
 - `targetSdk 37` に合わせて Android Gradle Plugin を 8.7 から 9 に移行。
 - バージョンカタログの重複定義とバージョンの不整合を整理。
-- 偽装ブロードキャスト対策として、`BroadcastReceiver` の登録時に `RECEIVER_NOT_EXPORTED` を指定。
+- `AppData.kt` ではパッケージ変更、時刻、バッテリーの通知を監視。受信登録には `RECEIVER_EXPORTED` を使い、監視終了時に登録を解除。
 - アプリ一覧の再読み込みが重なったときの競合を抑えるため、前回のジョブをキャンセルする処理を追加。
