@@ -94,6 +94,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 private val RowHeightDp = 42.dp
 private val IconSizeDp = 18.dp
 private val TapInvertDuration = 80.milliseconds
+private const val PageMinScale = 0.96f
+private const val PageMinAlpha = 0.78f
 
 @Composable
 fun NightDeckScreen(
@@ -325,20 +327,34 @@ fun NightDeckScreen(
                         userScrollEnabled = !dragging && !drawerVisible && settling == null &&
                                 state.menuTargetApp == null
                     ) { page ->
-                        if (page == 0) {
-                            Box(Modifier.fillMaxSize().then(drawerGestureModifier)) {
-                                SwipeHint(Modifier.align(Alignment.BottomCenter))
+                        // ページ中心からの距離だけで描画を決め、逆方向の操作にも追従する。
+                        Box(
+                            modifier = Modifier.fillMaxSize().graphicsLayer {
+                                val distance = abs(
+                                    (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                                ).coerceIn(0f, 1f)
+                                val eased = distance * distance * (3f - 2f * distance)
+                                val scale = 1f - (1f - PageMinScale) * eased
+                                scaleX = scale
+                                scaleY = scale
+                                alpha = 1f - (1f - PageMinAlpha) * eased
                             }
-                        } else {
-                            FavoritesPage(
-                                apps = state.pageApps,
-                                iconCache = viewModel.iconCache,
-                                iconSize = IconSizeDp,
-                                flashingRowId = flashingRowId,
-                                onTap = onAppTap,
-                                onLongPress = onAppLongPress,
-                                onOpenDrawer = { settleDrawer(true) }
-                            )
+                        ) {
+                            if (page == 0) {
+                                Box(Modifier.fillMaxSize().then(drawerGestureModifier)) {
+                                    SwipeHint(Modifier.align(Alignment.BottomCenter))
+                                }
+                            } else {
+                                FavoritesPage(
+                                    apps = state.pageApps,
+                                    iconCache = viewModel.iconCache,
+                                    iconSize = IconSizeDp,
+                                    flashingRowId = flashingRowId,
+                                    onTap = onAppTap,
+                                    onLongPress = onAppLongPress,
+                                    onOpenDrawer = { settleDrawer(true) }
+                                )
+                            }
                         }
                     }
                 }
