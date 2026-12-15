@@ -2,6 +2,11 @@ package com.gadgeski.nightdeck
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.WindowManager
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gadgeski.nightdeck.data.BackgroundMode
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -41,9 +46,19 @@ class MainActivity : ComponentActivity() {
                 colors = DefaultNightDeckColors.copy(accent = Color(0xFFFF9F24))
             ) {
                 val listState = rememberLazyListState()
+                val mode by viewModel.backgroundMode.collectAsStateWithLifecycle()
+                LaunchedEffect(mode) {
+                    val flag = WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER
+                    when (mode) {
+                        null -> Unit
+                        BackgroundMode.SYSTEM -> window.addFlags(flag)
+                        BackgroundMode.CONTOUR, BackgroundMode.SOLID -> window.clearFlags(flag)
+                    }
+                }
 
                 NightDeckScreen(
                     viewModel = viewModel,
+                    backgroundMode = mode,
                     listState = listState,
                     homeResetSignal = homeResetSignal.intValue
                 )

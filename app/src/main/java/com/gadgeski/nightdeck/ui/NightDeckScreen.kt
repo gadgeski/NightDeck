@@ -76,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gadgeski.nightdeck.data.AppEntry
+import com.gadgeski.nightdeck.data.BackgroundMode
 import com.gadgeski.nightdeck.data.AppIconCache
 import com.gadgeski.nightdeck.data.FavoritesStore
 import com.gadgeski.nightdeck.ui.theme.NightDeckTheme
@@ -107,12 +108,25 @@ private const val PageMinAlpha = 0.78f
 @Composable
 fun NightDeckScreen(
     viewModel: NightDeckViewModel,
+    backgroundMode: BackgroundMode?,
     listState: LazyListState = rememberLazyListState(),
     homeResetSignal: Int = 0
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+
+    var showBackgrounds by remember(homeResetSignal) { mutableStateOf(false) }
+    if (showBackgrounds && backgroundMode != null) {
+        BackgroundPicker(
+            current = backgroundMode,
+            onSelect = { mode ->
+                showBackgrounds = false
+                if (mode != backgroundMode) viewModel.setBackgroundMode(mode)
+            },
+            onDismiss = { showBackgrounds = false }
+        )
+    }
 
     val pagerState = rememberPagerState { 2 }
     val view = LocalView.current
@@ -334,12 +348,16 @@ fun NightDeckScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .nightDeckBackground(backgroundMode)
             .systemBarsPadding()
             .imePadding()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // 上部ステータスバー（時刻・日付・バッテリー残量）
-            ConsoleStatusHeader(status = state.systemStatus)
+            ConsoleStatusHeader(status = state.systemStatus) {
+                focusManager.clearFocus()
+                showBackgrounds = true
+            }
             val frameColor = NightDeckTheme.colors.accent
 
             Box(

@@ -1,6 +1,8 @@
 package com.gadgeski.nightdeck.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +24,7 @@ import com.gadgeski.nightdeck.data.SystemStatus
 import com.gadgeski.nightdeck.ui.theme.NightDeckTheme
 
 @Composable
-internal fun ConsoleStatusHeader(status: SystemStatus) {
+internal fun ConsoleStatusHeader(status: SystemStatus, onBackgroundClick: () -> Unit) {
     val colors = NightDeckTheme.colors
     val typography = NightDeckTheme.typography
 
@@ -55,9 +57,14 @@ internal fun ConsoleStatusHeader(status: SystemStatus) {
             )
         }
 
-        Column(horizontalAlignment = Alignment.End) {
+        Column(
+            modifier = Modifier
+                .clickable(onClickLabel = "背景を選択", onClick = onBackgroundClick)
+                .heightIn(min = 48.dp),
+            horizontalAlignment = Alignment.End
+        ) {
             BasicText(
-                text = "NIGHTDECK",
+                text = "NIGHTDECK ▾",
                 style = typography.brandTag.copy(color = colors.textMuted)
             )
             Spacer(modifier = Modifier.height(6.dp))

@@ -1,6 +1,10 @@
 package com.gadgeski.nightdeck.ui
 
 import android.app.Application
+import android.widget.Toast
+import com.gadgeski.nightdeck.data.BackgroundMode
+import com.gadgeski.nightdeck.data.BackgroundStore
+import java.io.IOException
 import android.content.ComponentName
 import android.content.Intent
 import android.provider.Settings
@@ -47,6 +51,24 @@ class NightDeckViewModel(
     private val favoritesStore: FavoritesStore,
     val iconCache: AppIconCache
 ) : ViewModel() {
+
+    // アプリ一覧の取得や検索とは独立して、起動直後から背景設定を読み込む。
+    private val backgrounds = BackgroundStore(application)
+    val backgroundMode: StateFlow<BackgroundMode?> = backgrounds.mode.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = null
+    )
+
+    fun setBackgroundMode(mode: BackgroundMode) {
+        viewModelScope.launch {
+            try {
+                backgrounds.save(mode)
+            } catch (_: IOException) {
+                Toast.makeText(application, "背景を保存できませんでした", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     private val allAppsFlow = MutableStateFlow<List<AppEntry>>(emptyList())
     private val searchQueryFlow = MutableStateFlow("")

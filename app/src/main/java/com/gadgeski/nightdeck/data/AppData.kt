@@ -22,6 +22,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
+import java.io.IOException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.map
@@ -29,11 +32,34 @@ import kotlinx.coroutines.withContext
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Duration.Companion.seconds
 
 // DataStoreのシングルトン定義
 private val Context.nightDeckDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "nightdeck_preferences"
 )
+
+enum class BackgroundMode(val id: String) {
+    SYSTEM("system"), CONTOUR("contour"), SOLID("solid")
+}
+
+internal class BackgroundStore(context: Context) {
+    private val store = context.nightDeckDataStore
+    private val key = stringPreferencesKey("background_mode")
+
+    val mode: Flow<BackgroundMode> = store.data.map { prefs ->
+        BackgroundMode.entries.firstOrNull { it.id == prefs[key] } ?: BackgroundMode.SYSTEM
+    }.retryWhen { error, attempt ->
+        if (error !is IOException) return@retryWhen false
+        if (attempt == 0L) emit(BackgroundMode.SYSTEM)
+        delay((attempt + 1).coerceAtMost(30L).seconds)
+        true
+    }
+
+    suspend fun save(mode: BackgroundMode) {
+        store.edit { it[key] = mode.id }
+    }
+}
 
 /**
  * インストール済みアプリ1件を表すイミュータブルなモデル。
