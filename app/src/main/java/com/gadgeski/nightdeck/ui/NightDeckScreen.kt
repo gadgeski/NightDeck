@@ -5,8 +5,10 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.animate
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -93,47 +95,76 @@ fun NightDeckScreen(
 
     // タップ時の80ms反転表示対象行ID
     var flashingRowId by remember { mutableStateOf<String?>(null) }
-    // アプリドロワーの開閉状態
+    // 0 = 収納、1 = 全開。高さが変わっても同じ開き具合を保つ。
     var isDrawerOpen by remember { mutableStateOf(false) }
-    // ドロワーのスワイプ判定
+    var drawerProgress by remember { mutableFloatStateOf(0f) }
+    var drawerHeight by remember { mutableFloatStateOf(1f) }
+    var dragStart by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    var settling by remember { mutableStateOf<Job?>(null) }
+    val drawerVisible by remember { derivedStateOf { drawerProgress > 0f } }
     val density = LocalDensity.current
     val swipeThreshold = with(density) { 48.dp.toPx() }
     val velocityThreshold = with(density) { 600.dp.toPx() }
 
-    var dragDistance by remember { mutableFloatStateOf(0f) }
-
-    val drawerDragState = rememberDraggableState { delta ->
-        dragDistance += delta
+    fun settleDrawer(open: Boolean, velocity: Float = 0f) {
+        settling?.cancel()
+        dragging = false
+        isDrawerOpen = open
+        if (!open) {
+            focusManager.clearFocus()
+            viewModel.clearSearch()
+        }
+        val target = if (open) 1f else 0f
+        val initial = drawerProgress
+        if (initial == target) {
+            settling = null
+            return
+        }
+        val motion = coroutineScope.launch(start = CoroutineStart.LAZY) {
+            animate(
+                initialValue = initial,
+                targetValue = target,
+                initialVelocity = (-velocity / drawerHeight).coerceIn(-4f, 4f),
+                animationSpec = spring(
+                    dampingRatio = 1f,
+                    stiffness = 420f,
+                    visibilityThreshold = 0.001f
+                )
+            ) { value, _ -> drawerProgress = value.coerceIn(0f, 1f) }
+            drawerProgress = target
+            settling = null
+        }
+        settling = motion
+        motion.start()
     }
 
+    val drawerDragState = rememberDraggableState { delta ->
+        if (dragging) {
+            drawerProgress = (drawerProgress - delta / drawerHeight).coerceIn(0f, 1f)
+        }
+    }
     val drawerGestureModifier = Modifier.draggable(
         state = drawerDragState,
         orientation = Orientation.Vertical,
         onDragStarted = {
-            dragDistance = 0f
+            settling?.cancel()
+            settling = null
+            dragStart = drawerProgress
+            dragging = true
         },
         onDragStopped = { velocity ->
-            val shouldOpen =
-                velocity < -velocityThreshold ||
-                        (velocity <= velocityThreshold && dragDistance < -swipeThreshold)
-
-            val shouldClose =
-                velocity > velocityThreshold ||
-                        (velocity >= -velocityThreshold && dragDistance > swipeThreshold)
-
-            when {
-                !isDrawerOpen && shouldOpen -> {
-                    isDrawerOpen = true
+            if (dragging) {
+                val travel = (drawerProgress - dragStart) * drawerHeight
+                val open = when {
+                    velocity < -velocityThreshold -> true
+                    velocity > velocityThreshold -> false
+                    travel < -swipeThreshold -> false
+                    travel > swipeThreshold -> true
+                    else -> drawerProgress >= 0.5f
                 }
-
-                isDrawerOpen && shouldClose -> {
-                    focusManager.clearFocus()
-                    viewModel.clearSearch()
-                    isDrawerOpen = false
-                }
+                settleDrawer(open, velocity)
             }
-
-            dragDistance = 0f
         }
     )
 
@@ -145,10 +176,7 @@ fun NightDeckScreen(
                 viewModel.clearSearch()
                 focusManager.clearFocus()
             }
-            isDrawerOpen -> {
-                isDrawerOpen = false
-                focusManager.clearFocus()
-            }
+            isDrawerOpen || drawerVisible || dragging -> settleDrawer(false)
             else -> {
                 // ルート画面では戻るキーを消費してランチャーを維持
                 focusManager.clearFocus()
@@ -199,14 +227,11 @@ fun NightDeckScreen(
                     .weight(1f)
                     .fillMaxWidth()
                     .clipToBounds()
-                    .then(
-                        if (!isDrawerOpen) drawerGestureModifier
-                        else Modifier
-                    )
+                    .onSizeChanged { drawerHeight = it.height.coerceAtLeast(1).toFloat() }
             ) {
 
                 // ドロワー収納時のスワイプ案内
-                if (!isDrawerOpen) {
+                if (!isDrawerOpen && !drawerVisible) {
 
                     val arrowOffset = remember { Animatable(0f) }
 
@@ -262,21 +287,13 @@ fun NightDeckScreen(
                     }
                 }
 
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = isDrawerOpen,
-                    modifier = Modifier.fillMaxSize(),
-                    enter = slideInVertically(
-                        initialOffsetY = { it },
-                        animationSpec = tween(durationMillis = 320)
-                    ),
-                    exit = slideOutVertically(
-                        targetOffsetY = { it },
-                        animationSpec = tween(durationMillis = 260)
-                    )
-                ) {
+                if (drawerVisible) {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .graphicsLayer {
+                                translationY = (1f - drawerProgress) * size.height
+                            }
                             .padding(start = 12.dp, end = 12.dp, top = 4.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(NightDeckTheme.colors.background.copy(alpha = 0.82f))
@@ -349,6 +366,11 @@ fun NightDeckScreen(
                         )
                     }
                 }
+
+                // 動いている間は再ドラッグを受け付け、全開後は一覧に操作を渡す。
+                if (!isDrawerOpen || dragging || settling != null) {
+                    Box(Modifier.fillMaxSize().then(drawerGestureModifier))
+                }
             }
 
             Box(
@@ -366,11 +388,7 @@ fun NightDeckScreen(
                             "ドロワーを開く"
                         }
                     ) {
-                        focusManager.clearFocus()
-                        if (isDrawerOpen) {
-                            viewModel.clearSearch()
-                        }
-                        isDrawerOpen = !isDrawerOpen
+                        settleDrawer(!isDrawerOpen)
                     },
                 contentAlignment = Alignment.TopCenter
             ) {
