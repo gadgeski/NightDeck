@@ -12,7 +12,8 @@ NightDeck は Android アプリモジュール `:app` を中心に構成され�
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | 起動、システムバー、ホーム再押下         | [MainActivity.kt](app/src/main/java/com/gadgeski/nightdeck/MainActivity.kt)                                         | `onCreate`、`onNewIntent`、`resetConsole()`、`homeResetSignal`、`settleDrawer(false)`、`listState.requestScrollToItem(0)`            |
 | ドロワーの開閉、戻る操作、ドックの位置   | [ui/NightDeckScreen.kt](app/src/main/java/com/gadgeski/nightdeck/ui/NightDeckScreen.kt) の `NightDeckScreen`        | `BackHandler`、ジェスチャーを受ける領域、検索欄のフォーカス                    |
-| 背景の描画と選択 | [ui/NightDeckBackground.kt](app/src/main/java/com/gadgeski/nightdeck/ui/NightDeckBackground.kt) | `ConsoleStatusHeader`、`BackgroundPicker`、`MainActivity` の `FLAG_SHOW_WALLPAPER` |
+| 設定メニュー・使い方・アプリ情報 | [ui/NightDeckSettings.kt](app/src/main/java/com/gadgeski/nightdeck/ui/NightDeckSettings.kt) | `ConsoleStatusHeader` の `onSettingsClick`、`NightDeckScreen` の `showSettings`、`UserGuide`、`AboutNightDeck` |
+| 背景の描画と選択 | [ui/NightDeckBackground.kt](app/src/main/java/com/gadgeski/nightdeck/ui/NightDeckBackground.kt) | `NightDeckSettings`、`BackgroundPicker`、`MainActivity` の `FLAG_SHOW_WALLPAPER` |
 | 背景の保存 | `data/AppData.kt` の `BackgroundStore` | `background_mode`、`NightDeckViewModel.backgroundMode`。アプリ一覧とは独立して購読 |
 | 時計、日付、充電表示                     | [ui/ConsoleStatusHeader.kt](app/src/main/java/com/gadgeski/nightdeck/ui/ConsoleStatusHeader.kt)                     | `SystemStatus`、`NightDeckTheme.typography`                                    |
 | 検索、クリア、Go キー                    | [ui/ConsoleSearchBar.kt](app/src/main/java/com/gadgeski/nightdeck/ui/ConsoleSearchBar.kt) と呼び出し側の `onSubmit` | `searchQuery`、`filteredApps`、`selectedRowId`                                 |

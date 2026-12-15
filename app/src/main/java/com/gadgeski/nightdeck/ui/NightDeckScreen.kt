@@ -116,15 +116,12 @@ fun NightDeckScreen(
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
 
-    var showBackgrounds by remember(homeResetSignal) { mutableStateOf(false) }
-    if (showBackgrounds && backgroundMode != null) {
-        BackgroundPicker(
+    var showSettings by remember(homeResetSignal) { mutableStateOf(false) }
+    if (showSettings) {
+        NightDeckSettings(
             current = backgroundMode,
-            onSelect = { mode ->
-                showBackgrounds = false
-                if (mode != backgroundMode) viewModel.setBackgroundMode(mode)
-            },
-            onDismiss = { showBackgrounds = false }
+            onSelect = viewModel::setBackgroundMode,
+            onClose = { showSettings = false }
         )
     }
 
@@ -356,7 +353,7 @@ fun NightDeckScreen(
             // 上部ステータスバー（時刻・日付・バッテリー残量）
             ConsoleStatusHeader(status = state.systemStatus) {
                 focusManager.clearFocus()
-                showBackgrounds = true
+                showSettings = true
             }
             val frameColor = NightDeckTheme.colors.accent
 

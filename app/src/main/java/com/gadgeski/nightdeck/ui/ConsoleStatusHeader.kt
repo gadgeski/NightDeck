@@ -24,7 +24,7 @@ import com.gadgeski.nightdeck.data.SystemStatus
 import com.gadgeski.nightdeck.ui.theme.NightDeckTheme
 
 @Composable
-internal fun ConsoleStatusHeader(status: SystemStatus, onBackgroundClick: () -> Unit) {
+internal fun ConsoleStatusHeader(status: SystemStatus, onSettingsClick: () -> Unit) {
     val colors = NightDeckTheme.colors
     val typography = NightDeckTheme.typography
 
@@ -59,7 +59,7 @@ internal fun ConsoleStatusHeader(status: SystemStatus, onBackgroundClick: () -> 
 
         Column(
             modifier = Modifier
-                .clickable(onClickLabel = "背景を選択", onClick = onBackgroundClick)
+                .clickable(onClickLabel = "NightDeckの設定と使い方を開く", onClick = onSettingsClick)
                 .heightIn(min = 48.dp),
             horizontalAlignment = Alignment.End
         ) {
