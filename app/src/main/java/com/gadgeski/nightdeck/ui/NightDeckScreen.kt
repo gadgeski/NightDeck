@@ -1,5 +1,6 @@
 package com.gadgeski.nightdeck.ui
 
+import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +51,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +69,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,6 +80,8 @@ import com.gadgeski.nightdeck.data.AppIconCache
 import com.gadgeski.nightdeck.data.FavoritesStore
 import com.gadgeski.nightdeck.ui.theme.NightDeckTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -108,6 +115,31 @@ fun NightDeckScreen(
     val focusManager = LocalFocusManager.current
 
     val pagerState = rememberPagerState { 2 }
+    val view = LocalView.current
+    var swipeOrigin by remember(homeResetSignal) { mutableStateOf<Int?>(null) }
+
+    // 指を離してページの移動が確定したときだけ、短い触覚フィードバックを送る。
+    LaunchedEffect(pagerState, view, homeResetSignal) {
+        pagerState.interactionSource.interactions.collectLatest { interaction ->
+            when (interaction) {
+                is DragInteraction.Start -> {
+                    if (swipeOrigin == null) swipeOrigin = pagerState.settledPage
+                }
+                is DragInteraction.Cancel -> swipeOrigin = null
+                is DragInteraction.Stop -> {
+                    // ドラッグ終了とフリング開始の間を停止と誤認しないようにする。
+                    withFrameNanos { }
+                    snapshotFlow { pagerState.isScrollInProgress }.first { !it }
+                    val origin = swipeOrigin
+                    swipeOrigin = null
+                    if (origin != null && origin != pagerState.settledPage && view.hasWindowFocus()) {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                }
+                else -> Unit
+            }
+        }
+    }
 
     // タップ時の80ms反転表示対象行ID
     var flashingRowId by remember { mutableStateOf<String?>(null) }
@@ -252,6 +284,7 @@ fun NightDeckScreen(
             }
             isDrawerOpen || drawerVisible || dragging -> settleDrawer(false)
             pagerState.currentPage != 0 || pagerState.isScrollInProgress -> {
+                swipeOrigin = null
                 coroutineScope.launch { pagerState.animateScrollToPage(0) }
             }
             else -> {
