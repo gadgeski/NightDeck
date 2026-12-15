@@ -94,7 +94,8 @@ private val TapInvertDuration = 80.milliseconds
 @Composable
 fun NightDeckScreen(
     viewModel: NightDeckViewModel,
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
+    homeResetSignal: Int = 0
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
@@ -249,10 +250,19 @@ fun NightDeckScreen(
         }
     }
 
-    // 検索入力が変わったらリスト先頭へ戻す
+    // HOME は戻るキーと異なり、開閉途中でも一度でドロワーを収納する。
+    LaunchedEffect(homeResetSignal) {
+        if (homeResetSignal != 0) {
+            settleDrawer(false)
+            // 一覧が画面にないときも、次回のレイアウトで先頭を表示する。
+            listState.requestScrollToItem(0)
+        }
+    }
+
+    // 検索結果が変わったときも、スクロールのアニメーションは開始しない。
     LaunchedEffect(state.searchQuery) {
         if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
-            listState.scrollToItem(0)
+            listState.requestScrollToItem(0)
         }
     }
 

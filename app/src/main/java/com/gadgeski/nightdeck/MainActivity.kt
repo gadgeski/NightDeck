@@ -8,7 +8,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.toArgb
 import com.gadgeski.nightdeck.ui.NightDeckScreen
@@ -24,7 +23,7 @@ class MainActivity : ComponentActivity() {
         NightDeckViewModel.Factory(application)
     }
 
-    // ホームボタン再押下時にリストを先頭へ戻すためのトリガー
+    // ホーム操作を画面に通知する。連続した操作も区別する。
     private val homeResetSignal = mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,15 +42,10 @@ class MainActivity : ComponentActivity() {
             ) {
                 val listState = rememberLazyListState()
 
-                LaunchedEffect(homeResetSignal.intValue) {
-                    if (homeResetSignal.intValue > 0) {
-                        listState.animateScrollToItem(0)
-                    }
-                }
-
                 NightDeckScreen(
                     viewModel = viewModel,
-                    listState = listState
+                    listState = listState,
+                    homeResetSignal = homeResetSignal.intValue
                 )
             }
         }

@@ -10,7 +10,7 @@ NightDeck は Android アプリモジュール `:app` を中心に構成され�
 
 | 変更したい内容                           | 最初に読む場所                                                                                                      | 一緒に確認する箇所                                                             |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| 起動、システムバー、ホーム再押下         | [MainActivity.kt](app/src/main/java/com/gadgeski/nightdeck/MainActivity.kt)                                         | `onCreate`、`onNewIntent`、`resetConsole()`、画面に渡す `listState`            |
+| 起動、システムバー、ホーム再押下         | [MainActivity.kt](app/src/main/java/com/gadgeski/nightdeck/MainActivity.kt)                                         | `onCreate`、`onNewIntent`、`resetConsole()`、`homeResetSignal`、`settleDrawer(false)`、`listState.requestScrollToItem(0)`            |
 | ドロワーの開閉、戻る操作、ドックの位置   | [ui/NightDeckScreen.kt](app/src/main/java/com/gadgeski/nightdeck/ui/NightDeckScreen.kt) の `NightDeckScreen`        | `BackHandler`、ジェスチャーを受ける領域、検索欄のフォーカス                    |
 | 時計、日付、充電表示                     | [ui/ConsoleStatusHeader.kt](app/src/main/java/com/gadgeski/nightdeck/ui/ConsoleStatusHeader.kt)                     | `SystemStatus`、`NightDeckTheme.typography`                                    |
 | 検索、クリア、Go キー                    | [ui/ConsoleSearchBar.kt](app/src/main/java/com/gadgeski/nightdeck/ui/ConsoleSearchBar.kt) と呼び出し側の `onSubmit` | `searchQuery`、`filteredApps`、`selectedRowId`                                 |
