@@ -73,6 +73,13 @@ import com.gadgeski.nightdeck.ui.theme.NightDeckTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import kotlin.math.abs
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -102,7 +109,7 @@ fun NightDeckScreen(
     var dragStart by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
     var settling by remember { mutableStateOf<Job?>(null) }
-    val drawerVisible by remember { derivedStateOf { drawerProgress > 0f } }
+    val drawerVisible by remember { derivedStateOf { drawerProgress > 0f || (isDrawerOpen && dragging) } }
     val density = LocalDensity.current
     val swipeThreshold = with(density) { 48.dp.toPx() }
     val velocityThreshold = with(density) { 600.dp.toPx() }
@@ -139,34 +146,92 @@ fun NightDeckScreen(
         motion.start()
     }
 
-    val drawerDragState = rememberDraggableState { delta ->
+    fun startDrawerDrag() {
+        settling?.cancel()
+        settling = null
+        dragStart = drawerProgress
+        dragging = true
+    }
+
+    fun dragDrawer(delta: Float) {
         if (dragging) {
             drawerProgress = (drawerProgress - delta / drawerHeight).coerceIn(0f, 1f)
         }
     }
+
+    fun finishDrawerDrag(velocity: Float) {
+        if (!dragging) return
+        val travel = (drawerProgress - dragStart) * drawerHeight
+        val open = when {
+            velocity < -velocityThreshold -> true
+            velocity > velocityThreshold -> false
+            travel < -swipeThreshold -> false
+            travel > swipeThreshold -> true
+            else -> drawerProgress >= 0.5f
+        }
+        settleDrawer(open, velocity)
+    }
+
     val drawerGestureModifier = Modifier.draggable(
-        state = drawerDragState,
+        state = rememberDraggableState { dragDrawer(it) },
         orientation = Orientation.Vertical,
-        onDragStarted = {
-            settling?.cancel()
-            settling = null
-            dragStart = drawerProgress
-            dragging = true
-        },
-        onDragStopped = { velocity ->
-            if (dragging) {
-                val travel = (drawerProgress - dragStart) * drawerHeight
-                val open = when {
-                    velocity < -velocityThreshold -> true
-                    velocity > velocityThreshold -> false
-                    travel < -swipeThreshold -> false
-                    travel > swipeThreshold -> true
-                    else -> drawerProgress >= 0.5f
+        onDragStarted = { startDrawerDrag() },
+        onDragStopped = { velocity -> finishDrawerDrag(velocity) }
+    )
+
+    // 指を置いた時点で先頭だった場合だけ、一覧より先に下方向のドラッグを受け取る。
+    val pullToClose = Modifier.pointerInput(listState, density, state.menuTargetApp != null) {
+        awaitEachGesture {
+            val down = awaitFirstDown(pass = PointerEventPass.Initial)
+            if (!isDrawerOpen || dragging || settling != null || state.menuTargetApp != null ||
+                listState.canScrollBackward || listState.isScrollInProgress
+            ) return@awaitEachGesture
+
+            val slop = viewConfiguration.touchSlop
+            val tracker = VelocityTracker()
+            tracker.addPosition(down.uptimeMillis, down.position)
+            var distance = Offset.Zero
+            var pulling = false
+            try {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.singleOrNull() ?: break
+                    if (change.id != down.id || change.isConsumed || !isDrawerOpen ||
+                        settling != null
+                    ) break
+
+                    // ドロワー自身も移動するため、各フレームの差分から指の軌跡を復元する。
+                    val delta = change.positionChange()
+                    distance += delta
+                    tracker.addPosition(change.uptimeMillis, down.position + distance)
+                    if (!change.pressed) {
+                        if (pulling && dragging) {
+                            change.consume()
+                            finishDrawerDrag(tracker.calculateVelocity().y)
+                        }
+                        break
+                    }
+
+                    if (!pulling) {
+                        if (abs(distance.y) <= slop && abs(distance.x) <= slop) continue
+                        if (distance.y <= abs(distance.x) || distance.y <= slop ||
+                            listState.canScrollBackward || listState.isScrollInProgress || dragging
+                        ) break
+                        pulling = true
+                        startDrawerDrag()
+                        dragDrawer(distance.y - slop)
+                    } else {
+                        if (!dragging) break
+                        dragDrawer(delta.y)
+                    }
+                    change.consume()
                 }
-                settleDrawer(open, velocity)
+            } finally {
+                // 複数指や入力キャンセルで中途半端な位置に残さない。
+                if (pulling && dragging) settleDrawer(true)
             }
         }
-    )
+    }
 
     // 戻るキーでランチャーが閉じないように制御
     BackHandler(enabled = true) {
@@ -362,7 +427,7 @@ fun NightDeckScreen(
                             flashingRowId = flashingRowId,
                             onTap = onAppTap,
                             onLongPress = onAppLongPress,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).then(pullToClose)
                         )
                     }
                 }
