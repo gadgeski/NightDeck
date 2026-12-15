@@ -31,6 +31,7 @@ import java.util.Locale
 data class NightDeckUiState(
     val systemStatus: SystemStatus = SystemStatus("--:--", "---- -- --", 0, false),
     val searchQuery: String = "",
+    val pageApps: List<AppEntry> = emptyList(),
     val pinnedApps: List<AppEntry> = emptyList(),
     val filteredApps: List<AppEntry> = emptyList(),
     val pinnedKeySet: Set<String> = emptySet(),
@@ -67,7 +68,8 @@ class NightDeckViewModel(
         searchQueryFlow,
         selectedRowIdFlow,
         menuTargetFlow,
-        isLoadingFlow
+        isLoadingFlow,
+        favoritesStore.pageKeysFlow
     ) { values ->
         val status = values[0] as SystemStatus
         @Suppress("UNCHECKED_CAST")
@@ -78,6 +80,8 @@ class NightDeckViewModel(
         val selectedId = values[4] as String?
         val menuTarget = values[5] as AppEntry?
         val loading = values[6] as Boolean
+        @Suppress("UNCHECKED_CAST")
+        val pageKeys = values[7] as List<String>
 
         val appByKey = allApps.associateBy { it.key }
         val pinnedApps = pinnedKeys.mapNotNull { appByKey[it] }
@@ -108,6 +112,7 @@ class NightDeckViewModel(
             systemStatus = status,
             searchQuery = query,
             pinnedApps = pinnedApps,
+            pageApps = pageKeys.mapNotNull { appByKey[it] },
             filteredApps = filteredApps,
             pinnedKeySet = pinnedKeySet,
             totalAppCount = allApps.size,
@@ -173,6 +178,13 @@ class NightDeckViewModel(
     fun resetConsole() {
         searchQueryFlow.value = ""
         menuTargetFlow.value = null
+    }
+
+    fun togglePageFavorite(app: AppEntry) {
+        viewModelScope.launch {
+            favoritesStore.togglePageFavorite(app.key)
+            menuTargetFlow.value = null
+        }
     }
 
     fun toggleFavorite(app: AppEntry) {

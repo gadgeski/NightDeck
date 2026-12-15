@@ -1,6 +1,10 @@
 package com.gadgeski.nightdeck.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -100,6 +104,8 @@ fun NightDeckScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+
+    val pagerState = rememberPagerState { 2 }
 
     // タップ時の80ms反転表示対象行ID
     var flashingRowId by remember { mutableStateOf<String?>(null) }
@@ -243,6 +249,9 @@ fun NightDeckScreen(
                 focusManager.clearFocus()
             }
             isDrawerOpen || drawerVisible || dragging -> settleDrawer(false)
+            pagerState.currentPage != 0 || pagerState.isScrollInProgress -> {
+                coroutineScope.launch { pagerState.animateScrollToPage(0) }
+            }
             else -> {
                 // ルート画面では戻るキーを消費してランチャーを維持
                 focusManager.clearFocus()
@@ -256,6 +265,7 @@ fun NightDeckScreen(
             settleDrawer(false)
             // 一覧が画面にないときも、次回のレイアウトで先頭を表示する。
             listState.requestScrollToItem(0)
+            pagerState.requestScrollToPage(0)
         }
     }
 
@@ -305,60 +315,31 @@ fun NightDeckScreen(
                     .onSizeChanged { drawerHeight = it.height.coerceAtLeast(1).toFloat() }
             ) {
 
-                // ドロワー収納時のスワイプ案内
-                if (!isDrawerOpen && !drawerVisible) {
-
-                    val arrowOffset = remember { Animatable(0f) }
-
-                    LaunchedEffect(Unit) {
-                        repeat(2) {
-                            arrowOffset.animateTo(
-                                targetValue = -4f,
-                                animationSpec = tween(
-                                    durationMillis = 900,
-                                    easing = FastOutSlowInEasing
-                                )
-                            )
-
-                            arrowOffset.animateTo(
-                                targetValue = 0f,
-                                animationSpec = tween(
-                                    durationMillis = 900,
-                                    easing = FastOutSlowInEasing
-                                )
+                // ドックとタブはページの外に固定。全開時は一覧だけが入力を受け取る。
+                if (!drawerVisible || dragging || settling != null) {
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            alpha = (1f - drawerProgress * 3f).coerceIn(0f, 1f)
+                        },
+                        userScrollEnabled = !dragging && !drawerVisible && settling == null &&
+                                state.menuTargetApp == null
+                    ) { page ->
+                        if (page == 0) {
+                            Box(Modifier.fillMaxSize().then(drawerGestureModifier)) {
+                                SwipeHint(Modifier.align(Alignment.BottomCenter))
+                            }
+                        } else {
+                            FavoritesPage(
+                                apps = state.pageApps,
+                                iconCache = viewModel.iconCache,
+                                iconSize = IconSizeDp,
+                                flashingRowId = flashingRowId,
+                                onTap = onAppTap,
+                                onLongPress = onAppLongPress,
+                                onOpenDrawer = { settleDrawer(true) }
                             )
                         }
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 12.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        BasicText(
-                            text = "↑",
-                            modifier = Modifier.graphicsLayer {
-                                translationY = arrowOffset.value.dp.toPx()
-                            },
-                            style = NightDeckTheme.typography.badge.copy(
-                                color = NightDeckTheme.colors.accent,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        )
-
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        BasicText(
-                            text = "SWIPE UP",
-                            style = NightDeckTheme.typography.badge.copy(
-                                color = NightDeckTheme.colors.text.copy(alpha = 0.60f),
-                                fontSize = 11.sp,
-                                letterSpacing = 2.sp
-                            )
-                        )
                     }
                 }
 
@@ -443,7 +424,7 @@ fun NightDeckScreen(
                 }
 
                 // 動いている間は再ドラッグを受け付け、全開後は一覧に操作を渡す。
-                if (!isDrawerOpen || dragging || settling != null) {
+                if (settling != null || dragging) {
                     Box(Modifier.fillMaxSize().then(drawerGestureModifier))
                 }
             }
@@ -500,12 +481,70 @@ fun NightDeckScreen(
                 app = menuApp,
                 isPinned = menuApp.key in state.pinnedKeySet,
                 isPinFull = state.pinnedKeySet.size >= FavoritesStore.MAX_FAVORITES,
+                isOnPage = state.pageApps.any { it.key == menuApp.key },
+                isPageFull = state.pageApps.size >= FavoritesStore.MAX_PAGE_FAVORITES,
+                onTogglePage = { viewModel.togglePageFavorite(menuApp) },
                 onTogglePin = { viewModel.toggleFavorite(menuApp) },
                 onAppInfo = { viewModel.openAppInfo(menuApp) },
                 onUninstall = { viewModel.requestUninstall(menuApp) },
                 onDismiss = viewModel::closeMenu
             )
         }
+    }
+}
+
+@Composable
+private fun SwipeHint(modifier: Modifier) {
+    val arrowOffset = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        repeat(2) {
+            arrowOffset.animateTo(
+                targetValue = -4f,
+                animationSpec = tween(
+                    durationMillis = 900,
+                    easing = FastOutSlowInEasing
+                )
+            )
+
+            arrowOffset.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(
+                    durationMillis = 900,
+                    easing = FastOutSlowInEasing
+                )
+            )
+        }
+    }
+
+    Row(
+        modifier = modifier
+            .padding(bottom = 12.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        BasicText(
+            text = "↑",
+            modifier = Modifier.graphicsLayer {
+                translationY = arrowOffset.value.dp.toPx()
+            },
+            style = NightDeckTheme.typography.badge.copy(
+                color = NightDeckTheme.colors.accent,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+        )
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        BasicText(
+            text = "SWIPE UP    /    ← FAVORITES",
+            style = NightDeckTheme.typography.badge.copy(
+                color = NightDeckTheme.colors.text.copy(alpha = 0.60f),
+                fontSize = 11.sp,
+                letterSpacing = 2.sp
+            )
+        )
     }
 }
 
@@ -767,6 +806,9 @@ private fun AppActionOverlay(
     app: AppEntry,
     isPinned: Boolean,
     isPinFull: Boolean,
+    isOnPage: Boolean,
+    isPageFull: Boolean,
+    onTogglePage: () -> Unit,
     onTogglePin: () -> Unit,
     onAppInfo: () -> Unit,
     onUninstall: () -> Unit,
@@ -797,6 +839,7 @@ private fun AppActionOverlay(
                     indication = null,
                     onClick = {} // パネル内タップで閉じないようイベントを消費
                 )
+                .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
             BasicText(
@@ -830,14 +873,25 @@ private fun AppActionOverlay(
                 enabled = pinEnabled,
                 onClick = onTogglePin
             )
+            val pageEnabled = isOnPage || !isPageFull
             ActionMenuItem(
-                label = "[2] APP INFO",
+                label = when {
+                    isOnPage -> "[2] REMOVE FROM FAVORITES"
+                    isPageFull -> "[2] FAVORITES FULL (${FavoritesStore.MAX_PAGE_FAVORITES})"
+                    else -> "[2] ADD TO FAVORITES"
+                },
+                textColor = if (pageEnabled) colors.accent else colors.textMuted,
+                enabled = pageEnabled,
+                onClick = onTogglePage
+            )
+            ActionMenuItem(
+                label = "[3] APP INFO",
                 textColor = colors.text,
                 enabled = true,
                 onClick = onAppInfo
             )
             ActionMenuItem(
-                label = "[3] UNINSTALL",
+                label = "[4] UNINSTALL",
                 textColor = colors.text,
                 enabled = true,
                 onClick = onUninstall

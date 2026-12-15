@@ -61,68 +61,53 @@ data class SystemStatus(
     val isCharging: Boolean
 )
 
-/**
- * お気に入り（最大6件）を順序付きでDataStoreに保存・読み込みするストア。
- */
+/** ドックと横ページの登録順を別々のキーに保存する。 */
 class FavoritesStore(private val context: Context) {
-
     companion object {
         const val MAX_FAVORITES = 6
+        const val MAX_PAGE_FAVORITES = 24
         private val KEY_PINNED_APPS = stringPreferencesKey("pinned_app_keys")
+        private val KEY_PAGE_APPS = stringPreferencesKey("favorite_page_keys")
         private const val DELIMITER = "\n"
     }
 
-    /** ピン留めされたアプリのkeyリストを順序通りに流すFlow */
-    val pinnedKeysFlow: Flow<List<String>> = context.nightDeckDataStore.data.map { prefs ->
-        val raw = prefs[KEY_PINNED_APPS].orEmpty()
-        if (raw.isBlank()) {
-            emptyList()
-        } else {
-            raw.split(DELIMITER)
-                .filter { it.isNotBlank() }
-                .distinct()
-                .take(MAX_FAVORITES)
-        }
-    }
+    private fun decode(raw: String?): List<String> =
+        raw.orEmpty().split(DELIMITER).filter { it.isNotBlank() }.distinct()
 
-    /**
-     * 指定キーのお気に入り登録をトグルする。
-     * 上限(6件)に達している場合は追加せず false を返す。
-     */
-    suspend fun toggleFavorite(appKey: String): Boolean {
+    private fun keysFlow(key: Preferences.Key<String>, limit: Int): Flow<List<String>> =
+        context.nightDeckDataStore.data.map { prefs -> decode(prefs[key]).take(limit) }
+
+    val pinnedKeysFlow = keysFlow(KEY_PINNED_APPS, MAX_FAVORITES)
+    val pageKeysFlow = keysFlow(KEY_PAGE_APPS, MAX_PAGE_FAVORITES)
+
+    suspend fun toggleFavorite(appKey: String): Boolean =
+        toggle(KEY_PINNED_APPS, appKey, MAX_FAVORITES)
+
+    suspend fun togglePageFavorite(appKey: String): Boolean =
+        toggle(KEY_PAGE_APPS, appKey, MAX_PAGE_FAVORITES)
+
+    private suspend fun toggle(key: Preferences.Key<String>, appKey: String, limit: Int): Boolean {
         var changed = false
         context.nightDeckDataStore.edit { prefs ->
-            val current = prefs[KEY_PINNED_APPS]
-                .orEmpty()
-                .split(DELIMITER)
-                .filter { it.isNotBlank() }
-                .toMutableList()
-
-            if (current.contains(appKey)) {
-                current.remove(appKey)
-                changed = true
-            } else if (current.size < MAX_FAVORITES) {
+            val current = decode(prefs[key]).toMutableList()
+            if (!current.remove(appKey)) {
+                if (current.size >= limit) return@edit
                 current.add(appKey)
-                changed = true
             }
-
-            if (changed) {
-                prefs[KEY_PINNED_APPS] = current.joinToString(DELIMITER)
-            }
+            prefs[key] = current.joinToString(DELIMITER)
+            changed = true
         }
         return changed
     }
 
-    /** アンインストールされたアプリがお気に入りに残っていた場合に整理する */
     suspend fun pruneMissing(validKeys: Set<String>) {
+        // 一覧取得の一時的な空結果で両方の登録が消えるのを防ぐ。
+        if (validKeys.isEmpty()) return
         context.nightDeckDataStore.edit { prefs ->
-            val current = prefs[KEY_PINNED_APPS]
-                .orEmpty()
-                .split(DELIMITER)
-                .filter { it.isNotBlank() }
-            val filtered = current.filter { it in validKeys }
-            if (filtered.size != current.size) {
-                prefs[KEY_PINNED_APPS] = filtered.joinToString(DELIMITER)
+            for (key in listOf(KEY_PINNED_APPS, KEY_PAGE_APPS)) {
+                val current = decode(prefs[key])
+                val filtered = current.filter { it in validKeys }
+                if (filtered.size != current.size) prefs[key] = filtered.joinToString(DELIMITER)
             }
         }
     }
